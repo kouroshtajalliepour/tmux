@@ -5,7 +5,6 @@
 #   pick <session> <client>        prefix+F
 dir="$(cd "$(dirname "$0")" && pwd)"
 source "$dir/project_lib.sh"
-source "$dir/fzf_common.sh"
 
 action=$1
 current=$(current_session "$2")
@@ -43,24 +42,14 @@ next | prev)
   client_msg "project $((target + 1))/$n: ${projects[$target]}"
   ;;
 pick)
-  fzf_vim_nav_args " Projects  "
   selected=$(for p in "${projects[@]}"; do
     c=$(awk -F'\t' -v p="$p" '$3 == p' "$PIN_FILE" | wc -l)
     printf '%s\t%s  (%d)\n' "$p" "$p" "$c"
-  done | fzf \
-    --exact \
-    --prompt=" Projects  " \
-    --pointer="▶" \
-    --border=rounded \
-    --height=100% \
-    --layout=reverse \
-    --info=inline \
+  done | picker_fzf " Projects  " \
     --header="pinned projects  (pinned branches)" \
     --delimiter=$'\t' \
     --with-nth=2 \
-    --bind "load:pos($((idx < 0 ? 1 : idx + 1)))" \
-    "${FZF_VIM_NAV_ARGS[@]}" \
-    --color="$FZF_CATPPUCCIN_COLOR")
+    --bind "load:pos($((idx < 0 ? 1 : idx + 1)))")
   [ -z "$selected" ] && exit 0
   go_to "${selected%%$'\t'*}"
   ;;

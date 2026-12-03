@@ -45,3 +45,24 @@ fzf_vim_nav_args() {
     --bind "esc:transform:case \"\$FZF_PROMPT\" in *NAV*) printf 'unbind(j,k,g,G,1,2,3,4,5,6,7,8,9)+change-prompt(${prompt})';; *) printf 'rebind(j,k,g,G,1,2,3,4,5,6,7,8,9)+change-prompt( NAV  )';; esac"
   )
 }
+
+# Shared branch/project modal. Callers supply rows and action-specific bindings.
+picker_fzf() {
+  local prompt=$1
+  shift
+  fzf_vim_nav_args "$prompt"
+  fzf --ansi --exact --prompt="$prompt" --pointer="▶" --border=rounded \
+    --height=100% --layout=reverse --info=inline --color="${FZF_CATPPUCCIN_COLOR//89b4fa/f38ba8}" \
+    "${FZF_VIM_NAV_ARGS[@]}" "$@"
+}
+
+picker_popup() {
+  local title=$1 client=$2
+  shift 2
+  tmux display-popup ${client:+-c "$client"} -w 70% -h 70% -T " $title " \
+    -S 'fg=#f38ba8' -E "$(printf '%q ' "$@")"
+}
+
+if [[ ${BASH_SOURCE[0]} == "$0" ]]; then
+  picker_popup "$@"
+fi

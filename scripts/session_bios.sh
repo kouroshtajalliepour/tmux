@@ -8,6 +8,7 @@
 #   ask <session> <dir>             on creation: offer it if there's a Vue app
 #   apply <session> <port> <dir>    write the row, port empty = next free
 #   choose <session> <port> <dirs>  popup: pick one of several apps
+#   remove <session>                drop its row (branch_close.sh)
 source "$(dirname "$0")/preview/lib.sh"
 SELF="$(cd "$(dirname "$0")" && pwd)/$(basename "$0")"
 BIOS=$PREVIEW_REGISTRY
@@ -150,6 +151,9 @@ answer)
   ;;
 apply)
   apply "$2" "$3" "$4"
+  ;;
+remove)
+  remove_row "$2"
   ;;
 choose)
   session=$2 port=$3

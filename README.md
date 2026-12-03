@@ -63,13 +63,26 @@ Sessions fall into two kinds:
   post-save hook, `scripts/resurrect_filter.sh`, strips everything else
   from each save).
 
-Any session can be **pinned** (`prefix+a`); `prefix+f` from a code session lists the pinned branches of its project, and `prefix+F` the pinned projects. Pins outlive their sessions -
-opening one that isn't running rebuilds it. Anything opened through the
+Any session can be **pinned** (`prefix+a`); `prefix+f` lists the branches in the scope selected with `prefix+b` and `prefix+B`, and `prefix+F` the pinned projects. Pins outlive their sessions -
+The default scope is your branches in the current project. The left side of the status bar shows `P` or `A` for project or all projects, and `S` or `D` for self or delegated branches. Pressing `prefix+B` warns when the selected scope has no matching branches. Opening a pin that isn't running rebuilds it. Anything opened through the
 repo pickers is pinned automatically, and a pin whose
 project directory is gone (and whose session isn't running) is dropped
-the next time that list opens. `prefix+j`/`prefix+k` cycle a project's pinned branches and `prefix+h`/`prefix+l` move between projects,
+the next time that list opens. `prefix+j`/`prefix+k` cycle that same list and `prefix+h`/`prefix+l` move between projects,
 starting any that aren't running (handy right after a boot). `prefix+X` self-destructs the current session and drops you back
 on Sys.
+
+`:who <handle>` opens the **branches app** (`scripts/branch_app.sh`) on that person’s branches. Inside the app, `ctrl-t` switches to every branch of the pinned projects (worktrees plus remote-only ones, fetched in the background), across all projects. Rows are
+grouped **Others'** (someone else's branch for you to check), **Mine**, and **Base** (`master`, `develop`,
+`release/*`, `production`). `ctrl-t` switches between the two lists and `ctrl-g` folds a group. `ctrl-d` closes a
+branch (`scripts/branch_close.sh`):
+- it kills the session, unpins it, drops its bios row and caches, and removes the worktree;
+- it deletes the local branch and its claude history only if the branch is merged;
+- it refuses base branches, main checkouts, the main 4, and anything uncommitted or unpushed, and never touches a remote.
+
+A branch's owner is the optional 5th column of the pins file (`:addto <handle>`, or `ctrl-o` in the app), else the
+`assignee:` of its `tasks/*.md`. People are names only, in `~/.local/state/tmux/contacts.tsv`. `:who <handle>` (`alt-p` in the
+app) lists one person's branches across projects with the task file in the preview. Scripts use
+`pins.sh addto <session> <handle>` and `pins.sh who <handle>`. Use `:delegate <handle>` to mark the current pin and `:delegate unset` to clear delegation, including a task-file assignee. Delegated pins show `(d: handle)` in the scoped picker.
 
 The status bar's left pill shows a project session by its repo name
 (`tmux`, not `j-tmux-master`).
@@ -98,17 +111,21 @@ free for whatever you add yourself.
 | `prefix+h` / `prefix+l` | Previous / next pinned project, landing on the branch used last. Every project's active branches are pinned in `~/.local/state/tmux/pinned-branches.tsv` |
 | `:vue 4000` / `:vue auto` / `:unproject` | Set this session's bios: a Vue project on that port, on the next free port, or none (`~/.local/state/tmux/session-bios.tsv`) |
 | `:link /admin/users` | The page alt opens for this session. Takes its tab there once; after that alt never reloads it |
-| `prefix+j` / `prefix+k` | Next / previous session: the main 4 when you're in one of them, otherwise your pins (main 4 skipped), starting any that aren't running |
+| `prefix+j` / `prefix+k` | Next / previous branch in the selected scope |
 | `prefix+K` / `prefix+L` | Packages / Live project picker |
 | `prefix+J` | Infra project picker |
 | `prefix+H` | Training: pick the person, then their repo |
-| `prefix+f` | Find: in the main 4, a window of the main 4; anywhere else, the pinned sessions (`ctrl-x` unpins) |
-| `prefix+F` | The other find: in the main 4, the pinned sessions; anywhere else, a window of the main 4 |
+| `prefix+f` | Pick a branch in the selected scope (ctrl-x unpins) |
+| `prefix+F` | Pick a pinned project |
 | `prefix+p` | Back and forth between the last main session and the last code session |
 | `prefix+n` | tmux's own find-window |
 | `prefix+a` | Pin/unpin the current session |
 | `prefix+N` / `prefix+P` | Next / previous branch of the current project |
 | `prefix+X` | Kill the current session, back to Sys |
+| `prefix+B` | Toggle self / delegated branches and switch to a branch in the selected scope |
+| `prefix+b` | Toggle this project / all projects for this client |
+| `:addto <handle>` / `:addto me` | This branch belongs to that person (pins it) / is yours again |
+| `:who <handle>` | That person's branches across projects, with their task file |
 | `prefix+m` | Full-screen D-pad hub - k/K Packages, l/L Live, j/J Infra, h/H Training (plain letter: the last project's branches; Shift: the project picker), 1-4 the main sessions. Sizes itself to the screen (fits the alt+\` drop-down) |
 | `prefix+v` | tmux's own built-in session tree |
 
@@ -119,7 +136,7 @@ free for whatever you add yourself.
 - `scripts/` - everything project.conf shells out to. `project_lib.sh` holds
   the shared worktree/session logic; `tmux-sessionizer`, `category_hub.sh`,
   `branch_picker.sh`, `jump_last.sh`, `session_switch.sh`, `pins.sh`,
-  `training_picker.sh` (person first) are
+  `training_picker.sh` (person first), `branch_app.sh` (:who, with `branch_close.sh` behind its ctrl-d) are
   the individual pickers (`branch_cycle.sh` is prefix+N/P, `session_cycle.sh`
   prefix+j/k, `last_session.sh` prefix+p, `dropdown.sh` the alt+\` drop-down); `fzf_common.sh` centralizes the fzf styling and
   vim-motion nav mode shared by all of them.

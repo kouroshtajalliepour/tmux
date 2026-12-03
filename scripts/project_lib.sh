@@ -200,6 +200,24 @@ build_project_session() {
   fi
 }
 
+# Adds a worktree for branch $3 of the repo whose main checkout is $1,
+# at $2/<last part of the branch> (feature/ui-forms -> $2/ui-forms), the
+# folder layout every container uses. A local branch is checked out as
+# is, otherwise a local one tracking origin/<branch> is created. Prints
+# the new worktree's path; fails without touching anything if that
+# folder already exists (two branches ending in the same name).
+add_branch_worktree() {
+  local main_dir="$1" container="$2" branch="$3" wt
+  wt="$container/$(basename "$branch")"
+  [ -e "$wt" ] && return 1
+  if git -C "$main_dir" show-ref --verify --quiet "refs/heads/$branch"; then
+    git -C "$main_dir" worktree add --quiet "$wt" "$branch" >&2 || return 1
+  else
+    git -C "$main_dir" worktree add --quiet "$wt" -b "$branch" --track "origin/$branch" >&2 || return 1
+  fi
+  printf '%s\n' "$wt"
+}
+
 # One-time conversion of a plain single-checkout repo at $1 into a
 # worktree container: the currently checked-out branch's entire contents
 # (including .git, uncommitted/untracked files and all - nothing is
@@ -210,7 +228,7 @@ build_project_session() {
 # to be on. Prints the branch directory name you were already on (the
 # one the caller should actually open right now).
 convert_to_worktree_container() {
-  local dir="$1" branch branch_dir tmp main_dir remote_branch other_branch other_dir
+  local dir="$1" branch branch_dir tmp main_dir remote_branch other_branch
 
   branch=$(git -C "$dir" symbolic-ref --short HEAD 2>/dev/null)
   [ -z "$branch" ] && branch=$(git -C "$dir" rev-parse --short HEAD 2>/dev/null)
@@ -229,12 +247,8 @@ convert_to_worktree_container() {
     [ -z "$remote_branch" ] && continue
     other_branch="$remote_branch"
     [ "$other_branch" = "$branch" ] && continue
-    other_dir="$dir/$(basename "$other_branch")"
-    [ -d "$other_dir" ] && continue
-    # shellcheck disable=SC2015 # intentional: branch-exists-locally vs. needs-tracking-branch, not error handling
-    git -C "$main_dir" show-ref --verify --quiet "refs/heads/$other_branch" \
-      && git -C "$main_dir" worktree add "$other_dir" "$other_branch" \
-      || git -C "$main_dir" worktree add "$other_dir" -b "$other_branch" --track "origin/$other_branch"
+    [ -d "$dir/$(basename "$other_branch")" ] && continue
+    add_branch_worktree "$main_dir" "$dir" "$other_branch" >/dev/null
   done < <(git -C "$main_dir" branch -r --format='%(refname:short)' 2>/dev/null | grep '^origin/' | sed 's#^origin/##')
 
   tmux display-message "Converted $(basename "$dir") to worktree layout (branch: ${branch})"
@@ -269,8 +283,57 @@ is_main_session() {
 }
 
 # Pinned sessions (pins.sh, prefix+f/a). One per line:
-#   session<TAB>project_dir<TAB>project_name<TAB>repo_dir
+#   session<TAB>project_dir<TAB>project_name<TAB>repo_dir[<TAB>owner]
+# owner (optional, :addto / ctrl-o in branch_app.sh): the handle of the
+# person the branch belongs to (it's there for Kourosh to check); empty
+# means it's his. Every reader picks its columns by number, so rows
+# without it stay valid.
 PIN_FILE="$HOME/.local/state/tmux/pinned-branches.tsv"
+
+# People, one handle per line, an optional display name after a tab:
+#   tarokh<TAB>Tarokh
+# Names only - nothing else about anyone lives in tmux.
+# Used by scripts that source this file.
+# shellcheck disable=SC2034
+CONTACTS_FILE="$HOME/.local/state/tmux/contacts.tsv"
+
+# The branches that are never closed (branch_close.sh) and form the
+# "Base" group of branch_app.sh: worked out from the name, never stored.
+is_base_branch() {
+  case "$1" in master|develop|production|release/*) return 0 ;; esac
+  return 1
+}
+
+# The category accent of session $1 (the colour of its picker's popup
+# border in project.conf): Packages mauve, Live green, Infra teal,
+# Training yellow; anything else plain text.
+category_color() {
+  case "$1" in
+  j-*) printf '#cba6f7' ;;
+  l-*|lr-*) printf '#a6e3a1' ;;
+  i-*) printf '#94e2d5' ;;
+  t-*) printf '#f9e2af' ;;
+  *) printf '#cdd6f4' ;;
+  esac
+}
+
+# The owner of branch dir $1 with pin owner $2: $2 if set, else the
+# assignee: of the worktree's tasks/*.md (Jarvis's task files). The
+# assignees claude / kourosh / me count as his (Claude's tasks are work
+# done for him), and so print nothing.
+branch_owner() {
+  local owner="$2"
+  if [ -z "$owner" ] && [ -n "$1" ] && [ -d "$1/tasks" ]; then
+    owner=$(awk '/^assignee:/ { sub(/^assignee:[ \t]*/, ""); print; exit }' "$1"/tasks/*.md 2>/dev/null)
+  fi
+  case "$owner" in ""|me|claude|kourosh) return 0 ;; esac
+  printf '%s\n' "$owner"
+}
+
+# The current branch of checkout $1 (short sha when detached).
+branch_of() {
+  git -C "$1" symbolic-ref --short HEAD 2>/dev/null || git -C "$1" rev-parse --short HEAD 2>/dev/null
+}
 
 # The pinned projects, in pin order, one per line.
 pinned_projects() {
@@ -310,8 +373,8 @@ first_pin() {
   return 1
 }
 
-# Pins session $1 (dir $2, project name $3, repo dir $4) unless it's
-# already pinned. Same "." / ":" -> "_" rule as build_project_session,
+# Pins session $1 (dir $2, project name $3, repo dir $4, owner $5 -
+# optional) unless it's already pinned. Same "." / ":" -> "_" rule as build_project_session,
 # so the pin names the session tmux actually has. The pickers
 # (tmux-sessionizer, branch_picker.sh) call this right after building a
 # session, so anything opened through prefix+m k/l or prefix+K/L is
@@ -321,5 +384,9 @@ pin_add() {
   mkdir -p "$(dirname "$PIN_FILE")"
   touch "$PIN_FILE"
   pinned "$session" && return 0
-  printf '%s\t%s\t%s\t%s\n' "$session" "$2" "$3" "$4" >> "$PIN_FILE"
+  if [ -n "$5" ]; then
+    printf '%s\t%s\t%s\t%s\t%s\n' "$session" "$2" "$3" "$4" "$5" >> "$PIN_FILE"
+  else
+    printf '%s\t%s\t%s\t%s\n' "$session" "$2" "$3" "$4" >> "$PIN_FILE"
+  fi
 }
