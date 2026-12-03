@@ -15,7 +15,7 @@
 #   5. its ~/.cache/tmux-* entries
 # Never pushes, never touches a remote branch.
 #
-# Refused, before anything happens: the main 4, a base branch (master,
+# Refused, before anything happens: Sys, a base branch (master,
 # develop, release/*, production - is_base_branch), the main checkout
 # (the folder that holds the real .git), a folder that isn't a git
 # worktree, uncommitted or untracked changes, and commits that aren't on

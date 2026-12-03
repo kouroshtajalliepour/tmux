@@ -272,14 +272,9 @@ session_label() {
   if is_code_session "$1"; then printf '%s\n' "${1#*-}"; else printf '%s\n' "$1"; fi
 }
 
-# The 4 hand-maintained sessions (see bootstrap_sys.sh). prefix+j/k
-# cycles these when you're in one of them (session_cycle.sh), and they're
-# never auto-killed by pins.sh destroy.
-MAIN_SESSIONS="Sys Infra Media Todos"
-
+# Sys is the permanent session created by bootstrap_sys.sh.
 is_main_session() {
-  case " $MAIN_SESSIONS " in *" $1 "*) return 0 ;; esac
-  return 1
+  [ "$1" = Sys ]
 }
 
 # Pinned sessions (pins.sh, prefix+f/a). One per line:
@@ -356,9 +351,8 @@ pinned() {
   awk -F'\t' -v s="$1" '$1 == s {found = 1} END {exit !found}' "$PIN_FILE"
 }
 
-# Prints the first pin that can be opened: not one of the main 4, and
-# either running or with its directory still there to rebuild from (the
-# same filter session_cycle.sh uses). Fails if there's none.
+# Prints the first non-Sys pin that is running or has a directory to
+# rebuild from. Fails if there's none.
 first_pin() {
   [ -f "$PIN_FILE" ] || return 1
   local s dir

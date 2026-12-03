@@ -1,28 +1,21 @@
 #!/usr/bin/env bash
-# prefix+p: switch between the last main session (Sys/Infra/Media/Todos)
-# and the last code session (j-/l-/lr-) you were in. From a main session
-# it goes back to your last code session (or the first pin, started if
-# needed, when there's none yet - e.g. after a boot); from anywhere else it goes back
-# to your last main session (Sys if there's none yet).
+# prefix+p: from Sys, return to the last code session or open the first
+# available pin. From any other session, switch to Sys.
 #
 #   record <session>   client-session-changed hook (project.conf): remember
-#                      <session> as the last main or last code session
+#                      <session> if it's a code session
 #   toggle [session] [client]
 #                      prefix+p (the binding passes '#{session_name}'
 #                      '#{client_name}' - see client_switch in project_lib.sh)
 #
-# Kept in global options @last_main / @last_code, so they reset with the
-# server.
+# The global @last_code option resets with the server.
 
 source "$(dirname "$0")/project_lib.sh"
 
 case "$1" in
 record)
-  [ -n "$2" ] || exit 0
-  if is_main_session "$2"; then
-    tmux set-option -g @last_main "$2"
-  else
-    is_code_session "$2" && tmux set-option -g @last_code "$2"
+  if is_code_session "$2"; then
+    tmux set-option -g @last_code "$2"
   fi
   ;;
 
@@ -47,9 +40,7 @@ toggle)
       exec "$(dirname "$0")/pins.sh" open "$target" "$TMUX_CLIENT"
     fi
   else
-    target=$(tmux show-option -gqv @last_main)
-    tmux has-session -t "=${target:-Sys}" 2>/dev/null || target=Sys
-    target=${target:-Sys}
+    target=Sys
   fi
   client_switch "$target"
   ;;

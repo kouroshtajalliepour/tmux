@@ -55,21 +55,18 @@ Sessions fall into two kinds:
   single checkout you keep switching inside. Picking a project reopens
   whichever branch you last worked on there; picking a *specific* branch is
   a separate command (the hub's h/j/k/l), not the main list's job.
-  These are **not** saved across restarts - they're rebuilt on demand, so
-  boot only pays for the four fixed sessions.
-- **Fixed sessions** (Sys, Media, Todos, Infra) - four sessions you jump
-  straight to. `bootstrap_sys.sh` creates any that are missing, and
-  tmux-resurrect/continuum keep their contents across restarts (a
-  post-save hook, `scripts/resurrect_filter.sh`, strips everything else
-  from each save).
+  These sessions are rebuilt on demand through the repo pickers and pins.
+- **Sys** is the permanent main session. `bootstrap_sys.sh` creates it
+  with `main`, `vpn`, `networking`, `ssh`, and `logs` windows.
+  tmux-resurrect/continuum restore Sys across restarts. The post-save
+  hook, `scripts/resurrect_filter.sh`, keeps only its layout.
 
-Any session can be **pinned** (`prefix+a`); `prefix+f` lists the branches in the scope selected with `prefix+b` and `prefix+B`, and `prefix+F` the pinned projects. Pins outlive their sessions -
+Sessions other than Sys can be **pinned** (`prefix+a`). `prefix+f` lists the branches in the scope selected with `prefix+b` and `prefix+B`, and `prefix+F` lists the pinned projects.
 The default scope is your branches in the current project. The left side of the status bar shows `P` or `A` for project or all projects, and `S` or `D` for self or delegated branches. Pressing `prefix+B` warns when the selected scope has no matching branches. Opening a pin that isn't running rebuilds it. Anything opened through the
 repo pickers is pinned automatically, and a pin whose
 project directory is gone (and whose session isn't running) is dropped
 the next time that list opens. `prefix+j`/`prefix+k` cycle that same list and `prefix+h`/`prefix+l` move between projects,
-starting any that aren't running (handy right after a boot). `prefix+X` self-destructs the current session and drops you back
-on Sys.
+starting any that aren't running (handy right after a boot). `prefix+X` kills the current session and returns to Sys. Sys is protected from this binding.
 
 `:who <handle>` opens the **branches app** (`scripts/branch_app.sh`) on that person’s branches. Inside the app, `ctrl-t` switches to every branch of the pinned projects (worktrees plus remote-only ones, fetched in the background), across all projects. Rows are
 grouped **Others'** (someone else's branch for you to check), **Mine**, and **Base** (`master`, `develop`,
@@ -77,7 +74,7 @@ grouped **Others'** (someone else's branch for you to check), **Mine**, and **Ba
 branch (`scripts/branch_close.sh`):
 - it kills the session, unpins it, drops its bios row and caches, and removes the worktree;
 - it deletes the local branch and its claude history only if the branch is merged;
-- it refuses base branches, main checkouts, the main 4, and anything uncommitted or unpushed, and never touches a remote.
+- it refuses base branches, main checkouts, Sys, and anything uncommitted or unpushed, and never touches a remote.
 
 A branch's owner is the optional 5th column of the pins file (`:addto <handle>`, or `ctrl-o` in the app), else the
 `assignee:` of its `tasks/*.md`. People are names only, in `~/.local/state/tmux/contacts.tsv`. `:who <handle>` (`alt-p` in the
@@ -117,7 +114,7 @@ free for whatever you add yourself.
 | `prefix+H` | Training: pick the person, then their repo |
 | `prefix+f` | Pick a branch in the selected scope (ctrl-x unpins) |
 | `prefix+F` | Pick a pinned project |
-| `prefix+p` | Back and forth between the last main session and the last code session |
+| `prefix+p` | Switch to Sys or return to the last code session. From Sys, falls back to the first available pin |
 | `prefix+n` | tmux's own find-window |
 | `prefix+a` | Pin/unpin the current session |
 | `prefix+N` / `prefix+P` | Next / previous branch of the current project |
@@ -126,7 +123,7 @@ free for whatever you add yourself.
 | `prefix+b` | Toggle this project / all projects for this client |
 | `:addto <handle>` / `:addto me` | This branch belongs to that person (pins it) / is yours again |
 | `:who <handle>` | That person's branches across projects, with their task file |
-| `prefix+m` | Full-screen D-pad hub - k/K Packages, l/L Live, j/J Infra, h/H Training (plain letter: the last project's branches; Shift: the project picker), 1-4 the main sessions. Sizes itself to the screen (fits the alt+\` drop-down) |
+| `prefix+m` | Full-screen D-pad hub. Press 1 for Sys. The repo keys are k/K for Packages, l/L for Live, j/J for Infra, and h/H for Training. Lowercase opens the last project's branches and uppercase opens the repo picker. Fits the alt+\` drop-down |
 | `prefix+v` | tmux's own built-in session tree |
 
 ## Structure

@@ -8,17 +8,14 @@
 # letter always opens the project picker:
 #   k/K Packages (mauve)   l/L Live (green)
 #   h/H Training (yellow)  j/J Infra repos (teal)
-# plus a row for the 4 main sessions: 1 Sys, 2 Infra, 3 Media, 4 Todos.
+# The 1 key switches to Sys.
 # It sizes itself to the screen (see "layout" below), so it also fits the
 # small alt+` drop-down. prefix+H/J/K/L are the same pickers without the
 # hub. Sessions opened
 # through any of them are pinned automatically.
-red="\033[1;38;2;17;17;27;48;2;243;139;168m"
-peach="\033[1;38;2;17;17;27;48;2;250;179;135m"
 blue="\033[1;38;2;17;17;27;48;2;137;180;250m"
 mauve="\033[1;38;2;17;17;27;48;2;203;166;247m"
 green="\033[1;38;2;17;17;27;48;2;166;227;161m"
-pink="\033[1;38;2;17;17;27;48;2;245;194;231m"
 teal="\033[1;38;2;17;17;27;48;2;148;226;213m"
 yellow="\033[1;38;2;17;17;27;48;2;249;226;175m"
 reset="\033[0m"
@@ -45,14 +42,14 @@ else keyfmt="%s · %s"; fi
 
 # hint line, longest that fits
 for hint in \
-  "h/j/k/l = that category's last project's branches · H/J/K/L = project picker · 1-4 = main session · any other key cancels" \
-  "hjkl: last project's branches · HJKL: pickers · 1-4: main · other: cancel" \
-  "hjkl branches · HJKL pickers · 1-4 main"; do
+  "h/j/k/l = that category's last project's branches · H/J/K/L = project picker · any other key cancels" \
+  "hjkl: last project's branches · HJKL: pickers · other: cancel" \
+  "hjkl branches · HJKL pickers"; do
   [ "${#hint}" -le $((cols - 2)) ] && break
 done
 
 # 3 rows of blocks (3*BH) + blanks after top/middle/bottom (3)
-# + main-session row + blank + hint = 3*BH + 6
+# + Sys row + blank + hint = 3*BH + 6
 BH=0
 if [ "$BW" -ge 14 ]; then
   for h in 4 2 1; do
@@ -104,14 +101,8 @@ print_pair() {
   for ((i = 0; i < BH; i++)); do printf "%${left_col_pad}s%s%${gap}s%s\n" "" "${a[$i]}" "" "${b[$i]}"; done
 }
 
-if [ "$cols" -ge 42 ]; then
-  chips="$(printf "%b 1 Sys %b  %b 2 Infra %b  %b 3 Media %b  %b 4 Todos %b" "$blue" "$reset" "$red" "$reset" "$pink" "$reset" "$peach" "$reset")"
-  chips_w=40
-else
-  chips="$(printf "%b1 Sys%b %b2 Inf%b %b3 Med%b %b4 Tod%b" "$blue" "$reset" "$red" "$reset" "$pink" "$reset" "$peach" "$reset")"
-  chips_w=23
-fi
-chips_pad=$(((cols - chips_w) / 2)); [ "$chips_pad" -lt 0 ] && chips_pad=0
+sys_label=" 1 Sys "
+sys_pad=$(((cols - ${#sys_label}) / 2)); [ "$sys_pad" -lt 0 ] && sys_pad=0
 hint_pad=$(((cols - ${#hint}) / 2)); [ "$hint_pad" -lt 0 ] && hint_pad=0
 
 clear
@@ -121,7 +112,7 @@ if [ "$BH" -eq 0 ]; then
   printf '%b l/L %b Live\n' "$green" "$reset"
   printf '%b h/H %b Training\n' "$yellow" "$reset"
   printf '%b j/J %b Infra\n' "$teal" "$reset"
-  printf '%s\n' "$chips"
+  printf '%b%s%b\n' "$blue" "$sys_label" "$reset"
 else
   build_block pkg_block "$mauve" "k" "Packages"
   build_block training_block "$yellow" "h" "Training"
@@ -141,7 +132,7 @@ else
   # bottom: j/J Infra repos, centered
   print_center infra_block
   printf '\n'
-  printf "%${chips_pad}s%s\n\n" "" "$chips"
+  printf "%${sys_pad}s%b%s%b\n\n" "" "$blue" "$sys_label" "$reset"
   printf "%${hint_pad}s%s" "" "$hint"
 fi
 
@@ -152,9 +143,6 @@ root="$(dirname "$0")"
 repos="$HOME/Documents/repos"
 case "$key" in
 1) exec tmux switch-client -t =Sys ;;
-2) exec tmux switch-client -t =Infra ;;
-3) exec tmux switch-client -t =Media ;;
-4) exec tmux switch-client -t =Todos ;;
 h) exec "$root/jump_last.sh" t "$repos/training" t " Training " "#f9e2af" ;;
 H) exec "$root/training_picker.sh" "$repos/training" ;;
 j) exec "$root/jump_last.sh" i "$repos/infra" i " Infra " "#94e2d5" ;;

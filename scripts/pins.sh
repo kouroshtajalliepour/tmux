@@ -9,7 +9,7 @@
 #
 #   toggle [session] [client]    pin/unpin the session (the binding
 #                                passes '#{session_name}' '#{client_name}')
-#   pick        prefix+f picker (outside the main 4) over the pins (ctrl-x unpins the row;
+#   pick        prefix+f picker over the scoped pins (ctrl-x unpins the row;
 #               pins whose directory is gone are pruned on open)
 #   destroy [session] [client]   switch to Sys and kill the session
 #                                (pins untouched)
@@ -28,7 +28,7 @@
 
 source "$(dirname "$0")/project_lib.sh"
 
-# PIN_FILE, MAIN_SESSIONS, is_main_session, pinned and pin_add live in
+# PIN_FILE, is_main_session, pinned and pin_add live in
 # project_lib.sh (shared with session_cycle.sh and the pickers).
 SELF="$(cd "$(dirname "$0")" && pwd)/$(basename "$0")"
 
@@ -45,7 +45,7 @@ touch "$PIN_FILE"
 
 # Drops pins whose project directory is gone (deleted worktree/branch)
 # and whose session isn't running either - nothing left to open or
-# rebuild. Pins with no directory (e.g. Sys) are kept.
+# rebuild. Pins with no directory are kept.
 prune() {
   local session dir
   # awk, not `read` with IFS=tab: tab is IFS whitespace, so read would
